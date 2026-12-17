@@ -152,10 +152,7 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> camera() async {
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => const ScanDialog(),
-    );
+    final result = await openScanner(context);
     if (result != null && mounted) scan(result);
   }
 
@@ -321,7 +318,19 @@ class _PosScreenState extends State<PosScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: code,
-                    decoration: const InputDecoration(labelText: 'Mã vạch'),
+                    decoration: InputDecoration(
+                      labelText: 'Mã vạch',
+                      suffixIcon: IconButton(
+                        tooltip: 'Quét mã vạch bằng camera',
+                        icon: const Icon(Icons.qr_code_scanner, color: green),
+                        onPressed: () async {
+                          final value = await openScanner(context);
+                          if (value != null && context.mounted) {
+                            code.text = value;
+                          }
+                        },
+                      ),
+                    ),
                     validator: (v) =>
                         v!.trim().isEmpty ||
                             products.any(
@@ -1002,43 +1011,100 @@ class _PosScreenState extends State<PosScreen> {
   );
 }
 
-class ScanDialog extends StatefulWidget {
-  const ScanDialog({super.key});
+Future<String?> openScanner(BuildContext context) => Navigator.of(context)
+    .push<String>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => const ScanScreen(),
+      ),
+    );
+
+class ScanScreen extends StatefulWidget {
+  const ScanScreen({super.key});
+
   @override
-  State<ScanDialog> createState() => _ScanDialogState();
+  State<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanDialogState extends State<ScanDialog> {
+class _ScanScreenState extends State<ScanScreen> {
   bool found = false;
+
+  void finish([String? value]) {
+    if (!mounted || found || ModalRoute.of(context)?.isCurrent != true) return;
+    found = true;
+    Navigator.pop(context, value);
+  }
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Quét mã vạch bằng camera'),
-    content: SizedBox(
-      width: 440,
-      height: 300,
-      child: MobileScanner(
-        onDetect: (capture) {
-          if (found) return;
-          for (final barcode in capture.barcodes) {
-            if (barcode.rawValue != null) {
-              found = true;
-              Navigator.pop(context, barcode.rawValue);
-              return;
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        MobileScanner(
+          fit: BoxFit.cover,
+          onDetect: (capture) {
+            for (final barcode in capture.barcodes) {
+              final value = barcode.rawValue;
+              if (value != null && value.isNotEmpty) {
+                finish(value);
+                return;
+              }
             }
-          }
-        },
-        errorBuilder: (context, error) => const Center(
-          child: Text(
-            'Không thể mở camera. Hãy cấp quyền camera hoặc nhập mã vạch trực tiếp.',
+          },
+          errorBuilder: (context, error) => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text(
+                'Không thể mở camera. Hãy cấp quyền camera hoặc đóng để nhập mã vạch trực tiếp.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
           ),
         ),
-      ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: IconButton(
+                tooltip: 'Đóng camera',
+                onPressed: finish,
+                icon: const Icon(Icons.close, color: Colors.white),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  minimumSize: const Size(48, 48),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const IgnorePointer(
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    child: Text(
+                      'Đưa mã vạch vào khung hình camera',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Đóng'),
-      ),
-    ],
   );
 }

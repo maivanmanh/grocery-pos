@@ -20,7 +20,7 @@ Tệp triển khai nằm trong `build/web/`.
 ## Chức năng
 
 - Bán hàng theo danh mục, tìm kiếm tên hoặc mã vạch, điều chỉnh số lượng.
-- Quét mã vạch bằng camera hoặc máy quét USB/Bluetooth ở chế độ bàn phím.
+- Quét mã vạch bằng camera toàn màn hình hoặc máy quét USB/Bluetooth ở chế độ bàn phím. Nút camera cạnh ô mã vạch trong form thêm/chỉnh sửa sản phẩm tự điền mã đã quét.
 - Thanh toán tiền mặt hoặc ghi nhận chuyển khoản, tự động trừ tồn kho.
 - Thêm và chỉnh sửa sản phẩm, giá bán, mã vạch và tồn kho.
 - Lịch sử hóa đơn, tổng doanh thu và số lượng đã bán.

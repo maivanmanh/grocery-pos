@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:grocery_pos/products.dart';
 import 'package:grocery_pos/sales_seed.dart';
 import 'package:grocery_pos/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 void main() {
   test('50 unique valid sample barcodes', () {
@@ -81,4 +83,77 @@ void main() {
     expect(data['orders'][0]['total'], 10000);
     expect(data['orders'].length, greaterThan(450));
   });
+  testWidgets('product scanner is borderless and fills the barcode field', (
+    tester,
+  ) async {
+    final previous = MobileScannerPlatform.instance;
+    final fake = DemoScannerPlatform();
+    MobileScannerPlatform.instance = fake;
+    MobileScannerController.resetPlatformSessionOwner();
+    addTearDown(() async {
+      MobileScannerPlatform.instance = previous;
+      MobileScannerController.resetPlatformSessionOwner();
+      await fake.captures.close();
+    });
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(PosApp(prefs: prefs));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sản phẩm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm sản phẩm'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Hàng quét camera',
+    );
+    await tester.tap(find.byTooltip('Quét mã vạch bằng camera'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScanScreen), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(MobileScanner)),
+      tester.getSize(find.byType(ScanScreen)),
+    );
+    fake.captures.add(
+      const BarcodeCapture(barcodes: [Barcode(rawValue: '1234567890128')]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ScanScreen), findsNothing);
+    expect(find.text('1234567890128'), findsOneWidget);
+    expect(find.text('Hàng quét camera'), findsOneWidget);
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+  });
+}
+
+class DemoScannerPlatform extends MobileScannerPlatform {
+  final captures = StreamController<BarcodeCapture>.broadcast();
+
+  @override
+  Stream<BarcodeCapture?> get barcodesStream => captures.stream;
+
+  @override
+  Stream<TorchState> get torchStateStream =>
+      Stream.value(TorchState.unavailable);
+
+  @override
+  Stream<double> get zoomScaleStateStream => Stream.value(1);
+
+  @override
+  Future<MobileScannerViewAttributes> start(StartOptions options) async =>
+      const MobileScannerViewAttributes(
+        cameraDirection: CameraFacing.back,
+        currentTorchMode: TorchState.unavailable,
+        size: Size(640, 480),
+        numberOfCameras: 1,
+      );
+
+  @override
+  Widget buildCameraView() => const SizedBox.expand();
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
 }
